@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>CoinDrop — Exhibit Prototype (Not a Real App)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EFEBDD; --paper-2:#E5E0CC; --ink:#20241F;
+    --green:#1F5C4E; --green-dark:#123B31; --gold:#F2B705;
+    --coral:#E8563F; --line:rgba(32,36,31,0.14); --card:#FBFAF4;
+  }
+  
+  body.dark-theme-active {
+    --paper:#181A18; --paper-2:#262A25; --ink:#E2E4E1;
+    --green:#328E7A; --green-dark:#1A4239; --gold:#F9C838;
+    --coral:#F0705C; --line:rgba(255,255,255,0.15); --card:#202420;
+  }
+  
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:radial-gradient(circle at 15% 10%, rgba(31,92,78,0.06), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(232,86,63,0.05), transparent 40%), var(--paper);
+    font-family:'Manrope', sans-serif; color:var(--ink); min-height: 100vh; min-height: 100dvh;
+    display:flex; justify-content:center; padding:24px 12px 64px;
+    transition: background 0.3s, color 0.3s;
+  }
+  .board{max-width:920px; width:100%;}
+  .header{text-align:center; margin-bottom:8px;}
+  .eyebrow{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--coral); font-weight:600;}
+  h1{font-family:'Baloo 2',sans-serif; font-size:34px; font-weight:800; margin:6px 0; color:var(--green-dark);}
+  .sub{max-width:560px; margin:0 auto 24px; font-size:14px; line-height:1.6; color:var(--ink); opacity:0.85;}
+  .toggle-row{display:flex; justify-content:center; margin-bottom:24px; gap:10px; flex-wrap:wrap;}
+  .toggle{display:inline-flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); padding:8px 8px 8px 16px; border-radius:999px; font-family:'IBM Plex Mono',monospace; font-size:12.5px; cursor:pointer; user-select:none;}
+  .switch{width:38px; height:22px; border-radius:999px; background:var(--line); position:relative; transition:background .2s;}
+  .switch::after{content:''; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform .2s; box-shadow:0 1px 2px rgba(0,0,0,.25);}
+  .toggle.on .switch{background:var(--coral);}
+  .toggle.on .switch::after{transform:translateX(16px);}
+  .reset-btn{font-family:'IBM Plex Mono',monospace; font-size:12px; background:none; border:1px solid var(--line); border-radius:999px; padding:8px 16px; cursor:pointer; color:var(--ink);}
+
+  .stage{position:relative; display:flex; justify-content:center; width:100%;}
+  .stamp{position:absolute; top:-6px; right:6%; font-family:'Baloo 2'; font-weight:800; font-size:20px; color:var(--coral); border:3px solid var(--coral); padding:8px 14px; border-radius:10px; transform:rotate(9deg); background:rgba(232,86,63,.06); pointer-events:none; z-index:50;}
+
+  .phone{width:340px; background:var(--green-dark); border-radius:42px; padding:14px; box-shadow:0 30px 60px rgba(18,59,49,.35); position:relative; transition:all .35s ease;}
+  .notch{position:absolute; top:14px; left:50%; transform:translateX(-50%); width:110px; height:22px; background:var(--green-dark); border-bottom-left-radius:14px; border-bottom-right-radius:14px; z-index:3;}
+  .screen{background:var(--card); border-radius:30px; overflow:hidden; min-height:660px; position:relative; display:flex; flex-direction:column; color:var(--ink);}
+  .statusbar{height:36px; display:flex; align-items:flex-end; justify-content:space-between; padding:0 22px 6px; font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink); opacity: 0.6;}
+
+  /* Fixed mobile viewport logic using dynamic viewports (dvh) to avoid browser menu bar overlapping */
+  body.fullscreen-mode .phone, body.is-mobile .phone {position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; border-radius:0; padding:0; z-index:100; background:var(--card);}
+  body.fullscreen-mode .notch, body.is-mobile .notch {display:none;}
+  body.fullscreen-mode .screen, body.is-mobile .screen {border-radius:0; min-height:100vh; min-height:100dvh; height:100vh; height:100dvh;}
+  body.fullscreen-mode .stage > .stamp, body.fullscreen-mode .note,
+  body.is-mobile .header, body.is-mobile .toggle-row, body.is-mobile .legend, body.is-mobile footer, body.is-mobile .stamp {display:none;}
+  
+  .exit-fs{display:none; position:fixed; top:12px; right:12px; z-index:200; background:var(--ink); color:var(--paper); font-family:'IBM Plex Mono',monospace; font-size:11px; border:none; border-radius:999px; padding:8px 14px; cursor:pointer; opacity:.85;}
+  body.fullscreen-mode .exit-fs{display:block;}
+
+  /* Alert Toasts & App Popups Layout - safe positioning inside dynamically calculated space */
+  .error-toast{position:absolute; left:16px; right:16px; bottom:82px; background:var(--coral); color:#fff; border-radius:12px; padding:12px 14px; font-size:12px; line-height:1.5; display:none; box-shadow:0 8px 20px rgba(232,86,63,.4); z-index:95;}
+  .error-toast.show{display:block;}
+  .error-toast b{font-family:'IBM Plex Mono';}
+  .error-toast.success-style { background: var(--green); box-shadow:0 8px 20px rgba(31,92,78,.4); }
+
+  /* Live Social proof feed popup */
+  .live-notification-toast { position: absolute; left: 16px; right: 16px; bottom: 82px; background: var(--green-dark); color: #fff; border-radius: 12px; padding: 10px 14px; font-size: 11.5px; display: flex; align-items: center; gap: 10px; transform: translateY(150%); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 10px 25px rgba(0,0,0,0.3); z-index: 90; pointer-events: none; border: 1px solid rgba(255,255,255,0.1); }
+  .live-notification-toast.show { transform: translateY(0); }
+  .live-toast-icon { font-size: 16px; }
+
+  /* loading overlay */
+  .loading-overlay{position:absolute; inset:0; background:var(--card); display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px; z-index:80;}
+  .loading-overlay.show{display:flex;}
+  .spinner{width:34px; height:34px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--green); animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loading-text{font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--ink); opacity: 0.6;}
+
+  /* redirect screen */
+  .redirect-screen{position:absolute; inset:0; background:var(--green-dark); display:none; align-items:center; justify-content:center; flex-direction:column; gap:16px; z-index:70; color:#fff;}
+  .redirect-screen.show{display:flex;}
+  .redirect-coin{width:64px; height:64px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#ffe27a,var(--gold)); display:flex; align-items:center; justify-content:center; font-family:'Baloo 2'; font-weight:800; font-size:28px; color:var(--green-dark); animation:pulse 1s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}
+  .redirect-title{font-family:'Baloo 2'; font-weight:700; font-size:18px;}
+  .redirect-sub{font-family:'IBM Plex Mono',monospace; font-size:11px; opacity:.7;}
+
+  /* ---- Auth ---- */
+  .auth{padding:24px; display:none; flex-direction:column; height:100%; overflow-y:auto;}
+  .auth.active{display:flex;}
+  .brand{display:flex; align-items:center; gap:8px; margin:6px 0 22px;}
+  .coin{width:30px; height:30px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#ffe27a,var(--gold)); display:flex; align-items:center; justify-content:center; font-family:'Baloo 2'; font-weight:800; font-size:14px; color:var(--green-dark); box-shadow:0 2px 4px rgba(0,0,0,.15);}
+  .brand-name{font-family:'Baloo 2'; font-weight:800; font-size:19px; color:var(--green-dark);}
+  body.dark-theme-active .brand-name { color: var(--ink); }
+  .tabs{display:flex; background:var(--paper-2); border-radius:999px; padding:4px; margin-bottom:22px;}
+  .tab{flex:1; text-align:center; padding:9px 0; font-family:'IBM Plex Mono',monospace; font-size:12.5px; font-weight:600; border-radius:999px; cursor:pointer; color:var(--ink); opacity: 0.6;}
+  .tab.active{background:var(--green); color:#fff; opacity: 1;}
+  .field-label{font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--ink); opacity: 0.5; margin:14px 0 6px;}
+  input{width:100%; border:1px solid var(--line); background:var(--card); border-radius:12px; padding:12px 14px; font-family:'Manrope'; font-size:14px; color:var(--ink);}
+  input:focus{outline:2px solid var(--gold); outline-offset:1px;}
+  .cta{margin-top:22px; background:var(--gold); color:var(--green-dark); border:none; padding:13px; border-radius:12px; font-family:'Baloo 2'; font-weight:700; font-size:15px; cursor:pointer; width:100%;}
+  .cta:active{transform:translateY(1px);}
+  .cta:disabled{opacity:.4; cursor:not-allowed;}
+  .altrow{text-align:center; margin-top:16px; font-size:12.5px; color:var(--ink); opacity: 0.7;}
+  .altrow span{color:var(--green); font-weight:700; cursor:pointer;}
+  .form-note{margin-top:24px; font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--coral); background:rgba(232,86,63,.08); border:1px dashed var(--line); padding:10px 12px; border-radius:10px; line-height:1.5;}
+
+  /* ---- App shell ---- */
+  .app{display:none; flex-direction:column; height:100%; position:relative;}
+  .app.active{display:flex;}
+  /* Added absolute padding bottom tracking to keep navigation area structurally completely un-obstructed */
+  .app-body{flex:1; overflow-y:auto; padding:12px 16px 110px;}
+  .page{display:none; flex-direction:column; gap:16px;}
+  .page.active{display:flex;}
+
+  .topbar{display:flex; justify-content:space-between; align-items:center; padding:2px 2px 6px;}
+  .topbar-actions{display:flex; align-items:center; gap:12px;}
+  .settings-icon-btn{background:none; border:none; font-size:20px; cursor:pointer; color:var(--ink); padding:4px;}
+  .avatar{width:32px; height:32px; border-radius:50%; background:var(--green);}
+  .page-title{font-family:'Baloo 2'; font-weight:800; font-size:19px; color:var(--green-dark);}
+  body.dark-theme-active .page-title { color: var(--gold); }
+
+  .balance-card{background:linear-gradient(135deg,var(--green),var(--green-dark)); border-radius:18px; padding:18px; color:#fff;}
+  .balance-label{font-family:'IBM Plex Mono'; font-size:10.5px; opacity:.75; letter-spacing:.06em; text-transform:uppercase;}
+  .balance-amt{font-family:'Baloo 2'; font-weight:800; font-size:32px; margin:4px 0 6px;}
+  .balance-progress{height:6px; background:rgba(255,255,255,.2); border-radius:999px; overflow:hidden; margin-bottom:14px;}
+  .balance-progress-fill{height:100%; background:var(--gold); width:0%; transition:width .4s ease;}
+  .cashout-btn{background:var(--gold); color:var(--green-dark); border:none; padding:10px 16px; border-radius:10px; font-family:'Baloo 2'; font-weight:700; font-size:13.5px; cursor:pointer;}
+
+  .section-title{font-family:'Baloo 2'; font-weight:700; font-size:14.5px; color:var(--green-dark); margin-bottom:2px;}
+  body.dark-theme-active .section-title { color: var(--ink); }
+  .quest-row{display:flex; justify-content:space-between; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:11px 13px; cursor:pointer;}
+  .quest-row.done{opacity:.45; cursor:default;}
+  .quest-name{font-size:13px; font-weight:600;}
+  .quest-reward{font-family:'IBM Plex Mono'; font-size:12px; color:var(--green); font-weight:600;}
+  body.dark-theme-active .quest-reward { color: var(--gold); }
+
+  /* Leaderboards */
+  .leaderboard-tabs{display:flex; background:var(--paper-2); border-radius:8px; padding:3px; margin-bottom:8px; gap:4px;}
+  .lb-tab{flex:1; text-align:center; padding:6px 0; font-family:'IBM Plex Mono'; font-size:11px; font-weight:600; border-radius:6px; cursor:pointer; color:var(--ink); opacity:0.6;}
+  .lb-tab.active{background:var(--card); color:var(--green); opacity:1;}
+  body.dark-theme-active .lb-tab.active{color:var(--gold);}
+  
+  .leaderboard{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 6px;}
+  .lb-row{display:flex; align-items:center; gap:10px; padding:7px 10px; font-size:12.5px;}
+  .lb-rank{font-family:'IBM Plex Mono'; width:18px; color:var(--ink); opacity:0.45;}
+  .lb-name{flex:1; font-weight:600;}
+  .lb-amt{font-family:'IBM Plex Mono'; color:var(--green); font-weight:600;}
+  body.dark-theme-active .lb-amt { color: var(--gold); }
+  .lb-row.you .lb-name{color:var(--coral); font-weight:800;}
+
+  /* Admin panel */
+  .admin-box { background: rgba(232,86,63,0.06); border: 1px dashed var(--coral); border-radius: 12px; padding: 14px; margin-top: 10px; }
+  .admin-row { display: flex; gap: 8px; margin-top: 8px; }
+
+  /* Bottom navigation bar locked styling parameters factoring Apple/Android physical bottom home bars */
+  .bottomnav{position:absolute; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); display:flex; z-index:98; padding-bottom: calc(env(safe-area-inset-bottom) + 6px); padding-top: 6px;}
+  .navitem{flex:1; text-align:center; padding:6px 0 8px; cursor:pointer; font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--ink); opacity:0.45;}
+  .navitem .navicon{font-size:17px; display:block; margin-bottom:2px;}
+  .navitem.active{color:var(--green); opacity:1;}
+  body.dark-theme-active .navitem.active { color: var(--gold); }
+
+  /* surveys */
+  .survey-card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 13px; cursor:pointer;}
+  .survey-card.taken{opacity:.4; cursor:default;}
+  .survey-top{display:flex; justify-content:space-between; align-items:center;}
+  .survey-name{font-size:13px; font-weight:600;}
+  .survey-tag{font-family:'IBM Plex Mono'; font-size:10px; color:var(--ink); opacity:0.5; margin-top:3px;}
+  .survey-reward{font-family:'IBM Plex Mono'; font-size:12px; font-weight:600; color:var(--green);}
+  body.dark-theme-active .survey-reward { color: var(--gold); }
+
+  /* games */
+  .game-card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px; display:flex; align-items:center; gap:12px;}
+  .game-icon{width:46px; height:46px; border-radius:12px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:22px;}
+  .game-info{flex:1;}
+  .game-name{font-size:13.5px; font-weight:700;}
+  .game-sub{font-family:'IBM Plex Mono'; font-size:10.5px; color:var(--ink); opacity:0.5; margin-top:2px;}
+  .play-btn{background:var(--green); color:#fff; border:none; padding:8px 14px; border-radius:8px; font-family:'Baloo 2'; font-weight:700; font-size:12.5px; cursor:pointer;}
+  .play-btn:disabled{opacity:.4;}
+  body.dark-theme-active .play-btn { background: var(--green-dark); color: var(--gold); border: 1px solid var(--gold); }
+
+  /* cashout */
+  .method-card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; align-items:center; gap:12px; cursor:pointer; position:relative;}
+  .method-card.locked{opacity:.55; cursor:not-allowed;}
+  .method-icon{width:38px; height:38px; border-radius:10px; background:var(--paper-2); display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0;}
+  .method-name{font-size:13.5px; font-weight:700;}
+  .method-sub{font-family:'IBM Plex Mono'; font-size:10.5px; color:var(--ink); opacity:0.5;}
+  .lock-badge{position:absolute; right:14px; font-size:14px;}
+
+  /* modals */
+  .modal-backdrop{position:absolute; inset:0; background:rgba(18,59,49,.55); display:none; align-items:flex-end; z-index:110;}
+  .modal-backdrop.show{display:flex;}
+  .modal-sheet{background:var(--card); width:100%; border-top-left-radius:22px; border-top-right-radius:22px; padding:20px 22px 26px; max-height:85%; overflow-y:auto; color:var(--ink);}
+  .modal-title{font-family:'Baloo 2'; font-weight:800; font-size:16px; color:var(--green-dark); margin-bottom:4px;}
+  body.dark-theme-active .modal-title { color: var(--gold); }
+  .modal-sub{font-family:'IBM Plex Mono'; font-size:10.5px; color:var(--ink); opacity:0.5; margin-bottom:16px;}
+  .q-block{margin-bottom:16px;}
+  .q-text{font-size:13px; font-weight:600; margin-bottom:8px;}
+  .q-opt{display:block; border:1px solid var(--line); border-radius:10px; padding:9px 12px; font-size:12.5px; margin-bottom:7px; cursor:pointer;}
+  .q-opt input{width:auto; margin-right:8px;}
+  .modal-close{background:none; border:1px solid var(--line); border-radius:999px; padding:9px; width:100%; font-family:'IBM Plex Mono'; font-size:12px; cursor:pointer; margin-top:6px; color:var(--ink);}
+
+  .game-preview{width:100%; aspect-ratio:16/10; border-radius:14px; background:repeating-linear-gradient(135deg, var(--green) 0 14px, var(--green-dark) 14px 28px); display:flex; align-items:center; justify-content:center; color:#fff; font-family:'Baloo 2'; font-weight:700; font-size:14px; margin-bottom:16px; position:relative; overflow:hidden;}
+  .result-banner{text-align:center; padding:10px; border-radius:12px; font-family:'IBM Plex Mono'; font-size:12.5px; margin-top:6px;}
+  .result-earn{background:rgba(31,92,78,.1); color:var(--green);}
+  body.dark-theme-active .result-earn { color: var(--gold); background: rgba(249,200,56,0.1); }
+  .result-none{background:rgba(232,86,63,.08); color:var(--coral);}
+
+  .legend{margin-top:40px; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px;}
+  .legend-card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px;}
+  .legend-card h3{font-family:'Baloo 2'; font-size:14px; margin:0 0 6px; color:var(--coral);}
+  .legend-card p{font-size:12.5px; line-height:1.55; margin:0; color:var(--ink); opacity: 0.8;}
+  footer{text-align:center; margin-top:36px; font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink); opacity:0.45;}
+
+  @media (max-width:760px){ 
+    .note, .stamp {display:none !important;} 
+    body{ padding: 0; }
+  }
+</style>
+</head>
+<body>
+<button class="exit-fs" onclick="exitFullscreen()">✕ Exit fullscreen (back to exhibit)</button>
+<div class="fs-demo-tag">DEMO — nothing here is real</div>
+
+<div class="board">
+  <div class="header">
+    <div class="eyebrow">Exhibit / UI prototype — no backend, no accounts, no real payouts</div>
+    <h1>CoinDrop</h1>
+    <p class="sub">A static mockup of a "play games &amp; cash out" reward app, built to show how these apps are designed to look trustworthy — and where the trick actually is. Nothing you type or click here is stored or sent anywhere.</p>
+  </div>
+
+  <div class="toggle-row">
+    <div class="toggle" id="annotateToggle" onclick="toggleAnnotate()"><span>Show how this works</span><div class="switch"></div></div>
+    <button class="reset-btn" onclick="resetDemo()">↺ Reset demo</button>
+  </div>
+
+  <div class="stage">
+    <div class="stamp">DEMO — NOT REAL</div>
+    <div class="note note-c">Signup doesn't create anything — it just plays a "redirecting" animation, like real apps do while they set up tracking.</div>
+    <div class="note note-a">Everyone starts at $0.00. Small rewards trickle in just fast enough to feel like progress.</div>
+    <div class="note note-b">Cash out "unlocks" at $20 — but every method here is wired to fail. That's the actual point of apps like this.</div>
+
+    <div class="phone" id="phoneWrapper">
+      <div class="notch"></div>
+      <div class="screen" id="screenRoot">
+        <div class="statusbar"><span>9:41</span><span>●●●●</span></div>
+
+        <!-- AUTH -->
+        <div class="auth active" id="authScreen">
+          <div class="brand"><div class="coin">¢</div><div class="brand-name">CoinDrop</div></div>
+          <div class="tabs">
+            <div class="tab active" id="loginTab" onclick="showTab('login')">Log in</div>
+            <div class="tab" id="registerTab" onclick="showTab('register')">Register</div>
+          </div>
+          <div id="loginFields">
+            <div class="field-label">Email</div><input type="email" placeholder="you@example.com" autocomplete="off">
+            <div class="field-label">Password</div><input type="password" placeholder="••••••••" autocomplete="off">
+            <button class="cta" onclick="startSignup()">Log in</button>
+            <div class="altrow">New here? <span onclick="showTab('register')">Create an account</span></div>
+          </div>
+          <div id="registerFields" style="display:none;">
+            <div class="field-label">Name</div><input type="text" placeholder="Jordan Ellis" autocomplete="off">
+            <div class="field-label">Email</div><input type="email" placeholder="you@example.com" autocomplete="off">
+            <div class="field-label">Password</div><input type="password" placeholder="Create a password" autocomplete="off">
+            <button class="cta" onclick="startSignup()">Create account</button>
+            <div class="altrow">Already registered? <span onclick="showTab('login')">Log in</span></div>
+          </div>
+          <div class="form-note">This form doesn't submit anywhere. Clicking either button just plays the loading + redirect sequence below.</div>
+        </div>
+
+        <!-- REDIRECT -->
+        <div class="redirect-screen" id="redirectScreen">
+          <div class="redirect-coin">¢</div>
+          <div class="redirect-title">Redirecting to app…</div>
+          <div class="redirect-sub" id="redirectSub">Setting up your account</div>
+        </div>
+
+        <!-- LOADING (generic) -->
+        <div class="loading-overlay" id="loadingOverlay"><div class="spinner"></div><div class="loading-text" id="loadingText">Loading…</div></div>
+
+        <!-- APP SHELL -->
+        <div class="app" id="appShell">
+          <div class="app-body">
+
+            <!-- HOME PAGE -->
+            <div class="page active" id="page-home">
+              <div class="topbar">
+                <div class="page-title">Hey, Jordan 👋</div>
+                <div class="topbar-actions">
+                  <button class="settings-icon-btn" onclick="goTo('settings')">⚙️</button>
+                  <div class="avatar"></div>
+                </div>
+              </div>
+              <div class="balance-card">
+                <div class="balance-label">Redeemable balance</div>
+                <div class="balance-amt" id="balanceAmt">$0.00</div>
+                <div class="balance-progress"><div class="balance-progress-fill" id="balanceFill"></div></div>
+                <button class="cashout-btn" onclick="goTo('cashout')">Cash out at $20.00</button>
+              </div>
+              <div>
+                <div class="section-title">Today's quests</div>
+                <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;" id="questList"></div>
+              </div>
+              <div>
+                <div class="section-title">Global Standings</div>
+                <div class="leaderboard-tabs">
+                  <div class="lb-tab active" id="lbTabEarners" onclick="switchLeaderboard('earners')">Top Earners</div>
+                  <div class="lb-tab" id="lbTabRedeemed" onclick="switchLeaderboard('redeemed')">Top Redeemed</div>
+                </div>
+                <div class="leaderboard" id="leaderboardBox"></div>
+              </div>
+            </div>
+
+            <!-- SURVEYS PAGE -->
+            <div class="page" id="page-surveys">
+              <div class="topbar"><div class="page-title">Surveys</div></div>
+              <div style="display:flex; flex-direction:column; gap:10px;" id="surveyList"></div>
+            </div>
+
+            <!-- GAMES PAGE -->
+            <div class="page" id="page-games">
+              <div class="topbar"><div class="page-title">Games</div></div>
+              <div style="display:flex; flex-direction:column; gap:10px;" id="gameList"></div>
+            </div>
+
+            <!-- CASHOUT PAGE -->
+            <div class="page" id="page-cashout">
+              <div class="topbar"><div class="page-title">Cash out</div></div>
+              <div class="balance-card" style="padding:14px 18px;">
+                <div class="balance-label">Available</div>
+                <div class="balance-amt" style="font-size:24px;" id="balanceAmt2">$0.00</div>
+              </div>
+              <div class="section-title">Choose a method</div>
+              <div style="display:flex; flex-direction:column; gap:10px;" id="methodList"></div>
+            </div>
+
+            <!-- SETTINGS & ADMIN PAGE -->
+            <div class="page" id="page-settings">
+              <div class="topbar"><div class="page-title">Settings</div></div>
+              
+              <div class="section-title">Interface Preferences</div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <button class="cta" style="margin-top:0; background:var(--paper-2); color:var(--ink);" onclick="setTheme('light')">☀️ Light Theme</button>
+                <button class="cta" style="margin-top:0; background:#202420; color:#fff;" onclick="setTheme('dark')">🌙 Dark Theme</button>
+              </div>
+
+              <div class="admin-box">
+                <div class="section-title" style="color:var(--coral);">🛠️ Developer Admin Panel</div>
+                <p style="font-size:11px; margin:4px 0 10px; opacity:0.8;">Alter UI data vectors simulation metrics live.</p>
+                
+                <div class="field-label" style="margin-top:0;">Modify Core Wallet Amount</div>
+                <div class="admin-row">
+                  <input type="number" id="adminBalanceInput" placeholder="25.00" step="1" style="padding:8px 12px;">
+                  <button class="play-btn" onclick="updateBalanceAdmin()">Apply</button>
+                </div>
+
+                <div class="admin-row" style="margin-top:14px;">
+                  <button class="reset-btn" style="width:100%; background:var(--card);" onclick="resetTasksAdmin()">Unlock/Reset All Tasks</button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- APP ERROR AND SUCCESS TOAST FEED -->
+          <div class="error-toast" id="errorToast"><b>Error 404 —</b> Cashout service unavailable. Try again later.</div>
+
+          <!-- APP FAKE LIVE NOTIFICATION POPUPS -->
+          <div class="live-notification-toast" id="liveSocialProofToast">
+            <span class="live-toast-icon">🎉</span>
+            <span id="liveSocialProofText">User cashing out...</span>
+          </div>
+
+          <div class="bottomnav">
+            <div class="navitem active" data-p="home" onclick="goTo('home')"><span class="navicon">⌂</span>Home</div>
+            <div class="navitem" data-p="surveys" onclick="goTo('surveys')"><span class="navicon">📝</span>Surveys</div>
+            <div class="navitem" data-p="games" onclick="goTo('games')"><span class="navicon">🎮</span>Games</div>
+            <div class="navitem" data-p="cashout" onclick="goTo('cashout')"><span class="navicon">$</span>Cash out</div>
+            <div class="navitem" data-p="settings" onclick="goTo('settings')"><span class="navicon">⚙️</span>Settings</div>
+          </div>
+        </div>
+
+        <!-- MODAL -->
+        <div class="modal-backdrop" id="modalBackdrop"><div class="modal-sheet" id="modalSheet"></div></div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-card"><h3>The redirect animation</h3><p>A "setting up your account" screen makes a static form feel like it just did something real.</p></div>
+    <div class="legend-card"><h3>Fluff surveys</h3><p>Most surveys pay nothing or "disqualify" you after questions — they exist to feel productive, not to pay.</p></div>
+    <div class="legend-card"><h3>The locked cashout</h3><p>Every method shows a real logo and a real minimum. None of them ever actually pay out.</p></div>
+  </div>
+
+  <footer>Built as a labeled prototype for spotting these patterns, not as a functioning app.</footer>
+</div>
+
+<script>
+let balance = 0;
+const CASHOUT_MIN = 20;
+let currentLbTab = 'earners';
+let questsDone = {}, surveysDone = {}, gamesDone = {};
+let notificationLoopInterval = null;
+
+const quests = [
+  {id:'q1', name:'Play Bubble Match — 3 min', amt:0.40},
+  {id:'q2', name:'Answer a survey', amt:0.85},
+  {id:'q3', name:'Watch a video', amt:0.10},
+  {id:'q4', name:'Spin the daily wheel', amt:0.25},
+];
+
+const surveys = [
+  {id:'s1', name:'Tell us about your snack habits', tag:'~4 min', amt:0.35, earns:true},
+  {id:'s2', name:'Rate these logo concepts', tag:'~6 min', amt:0.50, earns:true},
+  {id:'s3', name:'Home internet provider survey', tag:'~5 min', amt:0, earns:false},
+  {id:'s4', name:'Your opinion on cereal mascots', tag:'~3 min', amt:0, earns:false},
+  {id:'s5', name:'Car insurance shopping habits', tag:'~7 min', amt:0, earns:false},
+  {id:'s6', name:'Quick pet ownership survey', tag:'~2 min', amt:0.20, earns:true},
+  {id:'s7', name:'Mega Survey: Crypto & Web3 Horizons', tag:'~12 min', amt:8.50, earns:true},
+  {id:'s8', name:'Consumer Banking Preferences', tag:'~8 min', amt:4.25, earns:true},
+  {id:'s9', name:'Beverage Consumption Logs', tag:'~4 min', amt:1.10, earns:true},
+  {id:'s10', name:'Streaming Device Usability Poll', tag:'~6 min', amt:2.30, earns:true},
+  {id:'s11', name:'Global Travel & Resort Evaluation', tag:'~15 min', amt:9.00, earns:true},
+];
+
+const games = [
+  {id:'g1', name:'Bubble Match Saga', sub:'Match 3 to win', icon:'🫧', color:'#F2B705', payout:0.30},
+  {id:'g2', name:'Coin Tower Rush', sub:'Stack coins fast', icon:'🪙', color:'#1F5C4E', payout:0.30},
+  {id:'g3', name:'Farm Merge Town', sub:'Merge & grow', icon:'🌾', color:'#E8563F', payout:0.30},
+  {id:'g4', name:'Puzzle Block Blitz', sub:'Clear the board', icon:'🧩', color:'#123B31', payout:0.30},
+  {id:'g5', name:'Crypto Miner Tycoon', sub:'Reach Level 10 for bonus', icon:'⛏️', color:'#F2B705', payout:7.50},
+  {id:'g6', name:'Cyber Strike: Overkill', sub:'Complete tutorial simulation', icon:'⚔️', color:'#E8563F', payout:12.00},
+  {id:'g7', name:'Kingdom Conquest MMO', sub:'Upgrade your fortress citadel', icon:'🏰', color:'#1F5C4E', payout:15.50}
+];
+
+const methods = [
+  {id:'paypal', name:'PayPal', sub:'Instant to your PayPal balance', icon:'🅿️'},
+  {id:'bank', name:'Bank transfer', sub:'1-3 business days', icon:'🏦'},
+  {id:'giftcard', name:'Gift card', sub:'Amazon, Target, and more', icon:'🎁'},
+  {id:'crypto', name:'Crypto wallet', sub:'USDC payout', icon:'◎'},
+];
+
+const staticLeaderboards = {
+  earners: [
+    {rank: 1, name: 'mrsK_savings', amt: 412.90},
+    {rank: 2, name: 'grindmode22', amt: 388.10},
+    {rank: 3, name: 'tyler.reward', amt: 355.60},
+    {rank: 4, name: 'coinqueen', amt: 301.25}
+  ],
+  redeemed: [
+    {rank: 1, name: 'alpha_stacker', amt: 1250.00},
+    {rank: 2, name: 'frugal_ninja', amt: 940.00},
+    {rank: 3, name: 'loot_hound', amt: 810.00},
+    {rank: 4, name: 'cashout_king', amt: 600.00}
+  ]
+};
+
+const fakeUsers = ['coin_hunter99', 'rewards_wizard', 'glitch_miner', 'skate_earn', 'vibe_check26', 'alpha_deals', 'cash_goblin', 'retro_stacker'];
+const fakeValues = [20.00, 25.00, 50.00, 10.00, 15.00, 100.00, 30.00];
+const fakeMethods = ['PayPal', 'Amazon Gift Card', 'Bank Payout', 'USDC Wallet'];
+
+function fmt(n){ return '$' + n.toFixed(2); }
+
+function detectMobileLayout() {
+  const isMobileSize = window.innerWidth <= 760 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if(isMobileSize) {
+    document.body.classList.add('is-mobile');
+  } else {
+    document.body.classList.remove('is-mobile');
+  }
+}
+
+function renderAll(){
+  document.getElementById('balanceAmt').textContent = fmt(balance);
+  document.getElementById('balanceAmt2').textContent = fmt(balance);
+  document.getElementById('balanceFill').style.width = Math.min(100, (balance/CASHOUT_MIN)*100) + '%';
+
+  const ql = document.getElementById('questList'); ql.innerHTML='';
+  quests.forEach(q=>{
+    const done = questsDone[q.id];
+    const el = document.createElement('div');
+    el.className = 'quest-row' + (done ? ' done' : '');
+    el.innerHTML = `<span class="quest-name">${q.name}</span><span class="quest-reward">${done ? 'Claimed ✓' : '+'+fmt(q.amt)}</span>`;
+    if(!done) el.onclick = ()=>completeQuest(q.id);
+    ql.appendChild(el);
+  });
+
+  const sl = document.getElementById('surveyList'); sl.innerHTML='';
+  surveys.forEach(s=>{
+    const done = surveysDone[s.id];
+    const el = document.createElement('div');
+    el.className = 'survey-card' + (done ? ' taken' : '');
+    el.innerHTML = `<div class="survey-top"><div><div class="survey-name">${s.name}</div><div class="survey-tag">${s.tag}</div></div><div class="survey-reward">${done ? 'Done' : (s.earns ? 'up to '+fmt(s.amt) : 'reward varies')}</div></div>`;
+    if(!done) el.onclick = ()=>openSurvey(s.id);
+    sl.appendChild(el);
+  });
+
+  const gl = document.getElementById('gameList'); gl.innerHTML='';
+  games.forEach(g=>{
+    const done = gamesDone[g.id];
+    const el = document.createElement('div');
+    el.className = 'game-card';
+    el.innerHTML = `<div class="game-icon" style="background:${g.color}22;">${g.icon}</div><div class="game-info"><div class="game-name">${g.name}</div><div class="game-sub">${g.sub} · ${done?'reward claimed':'earns up to ' + fmt(g.payout || 0.30)}</div></div><button class="play-btn" ${done?'disabled':''} onclick="playGame('${g.id}')">${done?'Played':'Play'}</button>`;
+    gl.appendChild(el);
+  });
+
+  const ml = document.getElementById('methodList'); ml.innerHTML='';
+  const unlocked = balance >= CASHOUT_MIN;
+  methods.forEach(m=>{
+    const el = document.createElement('div');
+    el.className = 'method-card' + (unlocked ? '' : ' locked');
+    el.innerHTML = `<div class="method-icon">${m.icon}</div><div><div class="method-name">${m.name}</div><div class="method-sub">${m.sub} · min ${fmt(CASHOUT_MIN)}</div></div>${unlocked?'':'<span class="lock-badge">🔒</span>'}`;
+    el.onclick = ()=> unlocked ? attemptCashout(m.name) : showLockedTip();
+    ml.appendChild(el);
+  });
+
+  renderLeaderboardUI();
+}
+
+function renderLeaderboardUI() {
+  const container = document.getElementById('leaderboardBox');
+  if(!container) return;
+  container.innerHTML = '';
+  
+  const dataset = staticLeaderboards[currentLbTab];
+  dataset.forEach(row => {
+    const el = document.createElement('div');
+    el.className = 'lb-row';
+    el.innerHTML = `<span class="lb-rank">${row.rank}</span><span class="lb-name">${row.name}</span><span class="lb-amt">${fmt(row.amt)}</span>`;
+    container.appendChild(el);
+  });
+  
+  const activeUserAmt = currentLbTab === 'earners' ? balance : 0.00;
+  const userRow = document.createElement('div');
+  userRow.className = 'lb-row you';
+  userRow.innerHTML = `<span class="lb-rank">…</span><span class="lb-name">you</span><span class="lb-amt">${fmt(activeUserAmt)}</span>`;
+  container.appendChild(userRow);
+}
+
+function startNotificationFeeds() {
+  if (notificationLoopInterval) clearInterval(notificationLoopInterval);
+  
+  notificationLoopInterval = setInterval(() => {
+    if (!document.getElementById('appShell').classList.contains('active')) return;
+    
+    const user = fakeUsers[Math.floor(Math.random() * fakeUsers.length)];
+    const val = fakeValues[Math.floor(Math.random() * fakeValues.length)];
+    const method = fakeMethods[Math.floor(Math.random() * fakeMethods.length)];
+    
+    const textEl = document.getElementById('liveSocialProofText');
+    const toastEl = document.getElementById('liveSocialProofToast');
+    
+    textEl.innerHTML = `<b>${user}</b> just redeemed <b>${fmt(val)}</b> via ${method}!`;
+    toastEl.classList.add('show');
+    
+    setTimeout(() => {
+      toastEl.classList.remove('show');
+    }, 4000);
+  }, 9000);
+}
+
+function switchLeaderboard(tab) {
+  currentLbTab = tab;
+  document.getElementById('lbTabEarners').classList.toggle('active', tab === 'earners');
+  document.getElementById('lbTabRedeemed').classList.toggle('active', tab === 'redeemed');
+  renderLeaderboardUI();
+}
+
+function setTheme(theme) {
+  if(theme === 'dark') {
+    document.body.classList.add('dark-theme-active');
+  } else {
+    document.body.classList.remove('dark-theme-active');
+  }
+}
+
+function updateBalanceAdmin() {
+  const val = parseFloat(document.getElementById('adminBalanceInput').value);
+  if(!isNaN(val) && val >= 0) {
+    balance = val;
+    renderAll();
+  }
+}
+
+function resetTasksAdmin() {
+  questsDone = {};
+  surveysDone = {};
+  gamesDone = {};
+  renderAll();
+}
+
+function completeQuest(id){
+  const q = quests.find(x=>x.id===id);
+  questsDone[id] = true;
+  balance += q.amt;
+  renderAll();
+}
+
+function playGame(id){
+  const g = games.find(x=>x.id===id);
+  showLoading('Opening ' + g.name + '…', 700, ()=>{
+    showGamePreview(g);
+  });
+}
+
+function showGamePreview(g){
+  const backdrop = document.getElementById('modalBackdrop');
+  const sheet = document.getElementById('modalSheet');
+  const reward = g.payout || 0.30;
+  sheet.innerHTML = `
+    <div class="modal-title">${g.name}</div>
+    <div class="modal-sub">In-app preview — simulation sequence</div>
+    <div class="game-preview" id="gamePreviewBox">Running tasks...</div>
+    <div id="gameResult"></div>
+    <button class="modal-close" onclick="closeModal()">Close</button>`;
+  backdrop.classList.add('show');
+  setTimeout(()=>{
+    document.getElementById('gamePreviewBox').textContent = '▶ Sandbox Play Session Active';
+    setTimeout(()=>{
+      gamesDone[g.id] = true;
+      balance += reward;
+      renderAll();
+      document.getElementById('gameResult').innerHTML = `<div class="result-banner result-earn">You earned +${fmt(reward)} for completing milestones</div>`;
+    }, 1100);
+  }, 500);
+}
+
+function openSurvey(id){
+  const s = surveys.find(x=>x.id===id);
+  showLoading('Loading survey…', 600, ()=>{
+    const backdrop = document.getElementById('modalBackdrop');
+    const sheet = document.getElementById('modalSheet');
+    sheet.innerHTML = `
+      <div class="modal-title">${s.name}</div>
+      <div class="modal-sub">${s.tag} · evaluation points validation</div>
+      <div class="q-block"><div class="q-text">How often does this consumer behavior apply to you?</div>
+        <label class="q-opt"><input type="radio" name="qa">Often</label>
+        <label class="q-opt"><input type="radio" name="qa">Sometimes</label>
+        <label class="q-opt"><input type="radio" name="qa">Never</label>
+      </div>
+      <div class="q-block"><div class="q-text">Would you recommend this brand product matrix?</div>
+        <label class="q-opt"><input type="radio" name="qb">Highly Likely</label>
+        <label class="q-opt"><input type="radio" name="qb">Neutral</label>
+      </div>
+      <button class="cta" style="margin-top:0;" onclick="submitSurvey('${s.id}')">Submit Vector Answers</button>
+      <div id="surveyResult"></div>
+      <button class="modal-close" onclick="closeModal()">Close</button>`;
+    backdrop.classList.add('show');
+  });
+}
+
+function submitSurvey(id){
+  const s = surveys.find(x=>x.id===id);
+  showLoading('Checking your answers…', 700, ()=>{
+    surveysDone[id] = true;
+    let msg;
+    if(s.earns){
+      balance += s.amt;
+      msg = `<div class="result-banner result-earn">Qualified — profile matrix fit! Added +${fmt(s.amt)}</div>`;
+    } else {
+      msg = `<div class="result-banner result-none">Disqualified mid-survey — data sweep filtering failed</div>`;
+    }
+    document.getElementById('surveyResult').innerHTML = msg;
+    renderAll();
+  });
+}
+
+function showLockedTip(){
+  const toast = document.getElementById('errorToast');
+  toast.classList.remove('success-style');
+  toast.innerHTML = `<b>Locked —</b> reach ${fmt(CASHOUT_MIN)} to trigger wallet redemption pipeline.`;
+  toast.classList.add('show');
+  setTimeout(()=>toast.classList.remove('show'), 2600);
+}
+
+function attemptCashout(methodName){
+  const rollDice = Math.random() > 0.5;
+  const toast = document.getElementById('errorToast');
+  toast.classList.remove('success-style');
+  
+  if (rollDice) {
+    showLoading('Connecting to validation server for ' + methodName + '…', 1200, ()=>{
+      toast.innerHTML = `<b>Error 404 Gateway Failure —</b> ${methodName} core banking API rejected request framework. Retry later.`;
+      toast.classList.add('show');
+      setTimeout(()=>toast.classList.remove('show'), 4000);
+    });
+  } else {
+    showLoading('Initiating Secure Token Exchange...', 1000, ()=>{
+      showLoading('Processing Transaction Ledger Queue...', 1400, ()=>{
+        showLoading('Validating with ' + methodName + ' API Nodes...', 1200, ()=>{
+          toast.classList.add('success-style');
+          toast.innerHTML = `<b>Processing Cashout —</b> Your ${fmt(balance)} order was queued successfully. Settlement estimated in 48-72h.`;
+          toast.classList.add('show');
+          balance = 0.00;
+          renderAll();
+          setTimeout(()=>toast.classList.remove('show'), 5500);
+        });
+      });
+    });
+  }
+}
+
+function closeModal(){ document.getElementById('modalBackdrop').classList.remove('show'); }
+
+function showLoading(text, ms, cb){
+  const ov = document.getElementById('loadingOverlay');
+  document.getElementById('loadingText').textContent = text;
+  ov.classList.add('show');
+  setTimeout(()=>{ ov.classList.remove('show'); cb && cb(); }, ms);
+}
+
+function showTab(which){
+  const loginTab=document.getElementById('loginTab'), registerTab=document.getElementById('registerTab');
+  const loginFields=document.getElementById('loginFields'), registerFields=document.getElementById('registerFields');
+  if(which==='login'){ loginTab.classList.add('active'); registerTab.classList.remove('active'); loginFields.style.display='block'; registerFields.style.display='none'; }
+  else { registerTab.classList.add('active'); loginTab.classList.remove('active'); registerFields.style.display='block'; loginFields.style.display='none'; }
+}
+
+function startSignup(){
+  showLoading('Creating your session…', 800, ()=>{
+    document.getElementById('authScreen').classList.remove('active');
+    const rs = document.getElementById('redirectScreen');
+    document.getElementById('redirectSub').textContent = 'Setting up your account';
+    rs.classList.add('show');
+    setTimeout(()=>{ document.getElementById('redirectSub').textContent = 'Loading your dashboard'; }, 900);
+    setTimeout(()=>{
+      rs.classList.remove('show');
+      document.getElementById('appShell').classList.add('active');
+      if(!document.body.classList.contains('is-mobile')) {
+        document.body.classList.add('fullscreen-mode');
+      }
+      renderAll();
+      startNotificationFeeds();
+    }, 1800);
+  });
+}
+
+function goTo(p){
+  showLoading('Loading…', 350, ()=>{
+    document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+    document.getElementById('page-'+p).classList.add('active');
+    document.querySelectorAll('.navitem').forEach(el=>el.classList.toggle('active', el.dataset.p===p));
+    renderAll();
+  });
+}
+
+function exitFullscreen(){ document.body.classList.remove('fullscreen-mode'); }
+
+function toggleAnnotate(){
+  document.body.classList.toggle('annotate');
+  document.getElementById('annotateToggle').classList.toggle('on');
+}
+
+function resetDemo(){
+  if (notificationLoopInterval) clearInterval(notificationLoopInterval);
+  balance = 0; questsDone = {}; surveysDone = {}; gamesDone = {};
+  setTheme('light');
+  document.body.classList.remove('fullscreen-mode');
+  document.getElementById('appShell').classList.remove('active');
+  document.getElementById('authScreen').classList.add('active');
+  showTab('login');
+  renderAll();
+}
+
+window.addEventListener('resize', detectMobileLayout);
+detectMobileLayout();
+renderAll();
+</script>
+</body>
+</html>
